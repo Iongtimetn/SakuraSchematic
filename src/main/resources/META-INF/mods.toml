@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="sakura_schematic"
+version="0.1.0-dev"
+displayName="Sakura Schematic"
+authors="Sakura"
+description='''Universal client-side schematic preview and building assistant for Forge 1.20.1.'''
+
+[[dependencies.sakura_schematic]]
+modId="forge"
+mandatory=true
+versionRange="[47,48)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.sakura_schematic]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
