@@ -25,6 +25,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
+      - name: Verify project sources are present
+        run: |
+          test -f src/main/resources/META-INF/mods.toml
+          test -f src/main/java/com/sakura/schematic/SakuraSchematic.java
       - name: Build with Gradle
         run: gradle --no-daemon build
       - name: Upload mod JAR
