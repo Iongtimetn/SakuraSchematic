@@ -1,24 +1,23 @@
 # Sakura Schematic
 
-Universal schematic tool for Minecraft **1.20.1 / Forge**.
+A universal client-side schematic assistant for **Minecraft 1.20.1 Forge**.
 
-The goal is a standalone Forge mod that does not require GregTech, Create, Mekanism, or any other content mod. Embeddium support is optional; the mod must also work without it.
+The project is being developed for modpacks in general. GregTech Community Pack Modern is one optional test environment, not a dependency. No content mod is required.
 
-## Planned features
+## Planned capabilities
 
-- Import `.schem`, legacy `.schematic`, and `.litematic`.
-- Preserve unknown modded block identifiers and properties instead of silently converting them to air.
-- Full block-model ghost preview, placement, rotation, and layers.
-- Build comparison and material list.
-- Printer modes: Assist and Auto, using normal client interactions and respecting game/server restrictions.
+- Sponge `.schem`, legacy `.schematic`, and Litematica `.litematic` import
+- 3D block-model ghost preview, placement, rotation, and layer controls
+- Material list and build comparison (correct / missing / wrong)
+- Assist and Auto printer modes using normal client interactions and server rules
+- Preservation and clear reporting of unknown modded palette entries
 
-## Project status
+## Current development stage
 
-This repository is being initialized. It is not a release and does not yet provide a usable JAR. A successful CI build will be necessary but not sufficient for declaring the mod tested in-game.
+The repository contains the Forge 1.20.1 project scaffold, mod entry point, immutable schematic data model, and a strict Sponge `.schem` NBT reader. Original palette state strings are retained in the data model, and malformed dimensions, truncated VarInts, invalid palette indices, and oversized schematics are rejected.
 
-## Target
+The current reader supports Sponge `.schem` only and explicitly rejects other extensions. This is an early development build, **not a finished playable mod**. In-game file selection, preview rendering, legacy and Litematica readers, build comparison UI, and printer modes remain in development.
 
-- Minecraft 1.20.1
-- Minecraft Forge 47.x
-- Java 17
-- Embeddium compatibility as an optional renderer integration
+## Build
+
+GitHub Actions builds the project with Java 17 and ForgeGradle. Downloadable artifacts will be published only after the source tree passes CI checks.
