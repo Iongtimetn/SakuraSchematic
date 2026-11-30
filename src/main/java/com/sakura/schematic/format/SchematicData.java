@@ -11,8 +11,9 @@ import net.minecraft.world.level.block.state.properties.Property;
 import java.util.*;
 
 /**
- * Immutable schematic volume. The original palette strings are retained so missing
- * modded blocks are not silently lost when a schematic is inspected.
+ * Immutable schematic volume. Original palette strings are retained independently
+ * of the currently installed block registry, allowing missing modded blocks to be
+ * reported instead of silently disappearing from material reports.
  */
 public final class SchematicData {
     public final int width, height, length;
@@ -36,13 +37,8 @@ public final class SchematicData {
         this.rawStates = rawStates == null ? new String[states.length] : rawStates.clone();
     }
 
-    public BlockState get(int x, int y, int z) {
-        return states[index(x, y, z)];
-    }
-
-    public String getRawState(int x, int y, int z) {
-        return rawStates[index(x, y, z)];
-    }
+    public BlockState get(int x, int y, int z) { return states[index(x, y, z)]; }
+    public String getRawState(int x, int y, int z) { return rawStates[index(x, y, z)]; }
 
     private int index(int x, int y, int z) {
         if (x < 0 || x >= width || y < 0 || y >= height || z < 0 || z >= length)
@@ -60,8 +56,28 @@ public final class SchematicData {
         };
     }
 
+    /** Maps source X/Z coordinates into the rotated schematic's local coordinates. */
+    public int rotatedX(int x, int z, int quarterTurns) {
+        return switch (Math.floorMod(quarterTurns, 4)) {
+            case 1 -> length - 1 - z;
+            case 2 -> width - 1 - x;
+            case 3 -> z;
+            default -> x;
+        };
+    }
+
+    public int rotatedZ(int x, int z, int quarterTurns) {
+        return switch (Math.floorMod(quarterTurns, 4)) {
+            case 1 -> x;
+            case 2 -> length - 1 - z;
+            case 3 -> width - 1 - x;
+            default -> z;
+        };
+    }
+
     public int rotatedWidth(int turns) { return (Math.floorMod(turns, 2) == 0) ? width : length; }
     public int rotatedLength(int turns) { return (Math.floorMod(turns, 2) == 0) ? length : width; }
+    public int volume() { return states.length; }
     public BlockState[] states() { return states.clone(); }
 
     public Map<String, Integer> materials() {
@@ -70,10 +86,28 @@ public final class SchematicData {
             String key = rawStates[i];
             if (key == null || key.isBlank())
                 key = BuiltInRegistries.BLOCK.getKey(states[i].getBlock()).toString();
-            if (!states[i].isAir() || (key != null && !key.equals("minecraft:air")))
+            if (!states[i].isAir() || !"minecraft:air".equals(key))
                 result.merge(key, 1, Integer::sum);
         }
-        return result;
+        return Collections.unmodifiableMap(result);
+    }
+
+    /** Unknown modded block states and their required counts, retaining original IDs. */
+    public List<UnknownBlock> unknownBlocks() {
+        Map<String, Integer> unknown = new TreeMap<>();
+        for (int i = 0; i < states.length; i++) {
+            String raw = rawStates[i];
+            if (raw == null || raw.isBlank()) continue;
+            String blockId = raw;
+            int bracket = raw.indexOf('[');
+            if (bracket >= 0) blockId = raw.substring(0, bracket);
+            ResourceLocation key = ResourceLocation.tryParse(blockId);
+            if (key == null || !BuiltInRegistries.BLOCK.containsKey(key))
+                unknown.merge(raw, 1, Integer::sum);
+        }
+        List<UnknownBlock> result = new ArrayList<>();
+        unknown.forEach((id, count) -> result.add(new UnknownBlock(id, count)));
+        return List.copyOf(result);
     }
 
     public static BlockState state(String id) {
@@ -86,9 +120,9 @@ public final class SchematicData {
             propertyText = id.substring(bracket + 1, id.length() - 1);
         }
         ResourceLocation key = ResourceLocation.tryParse(blockId);
-        if (key == null) return Blocks.AIR.defaultBlockState();
+        if (key == null || !BuiltInRegistries.BLOCK.containsKey(key))
+            return Blocks.AIR.defaultBlockState();
         Block block = BuiltInRegistries.BLOCK.get(key);
-        if (block == null) return Blocks.AIR.defaultBlockState();
         BlockState result = block.defaultBlockState();
         if (propertyText == null || propertyText.isBlank()) return result;
         for (String pair : propertyText.split(",")) {
