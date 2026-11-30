@@ -12,14 +12,15 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Strict Sponge Schematic v2/v3 NBT reader. Other formats are rejected explicitly. */
+/** Format dispatcher for Sponge and classic legacy schematic files. */
 public final class SchematicLoader {
     private SchematicLoader() {}
 
     public static SchematicData load(Path path) throws IOException {
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (name.endsWith(".schematic")) return LegacySchematicLoader.load(path);
         if (!name.endsWith(".schem"))
-            throw new IOException("This loader stage supports Sponge .schem files only; received: " + name);
+            throw new IOException("Unsupported schematic extension: " + name + " (supported: .schem, .schematic)");
         CompoundTag root = NbtIo.readCompressed(path.toFile());
         CompoundTag schematic = root.contains("Schematic", Tag.TAG_COMPOUND)
                 ? root.getCompound("Schematic") : root;
