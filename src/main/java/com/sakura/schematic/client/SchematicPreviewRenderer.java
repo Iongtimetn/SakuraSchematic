@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.sakura.schematic.format.SchematicData;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -15,11 +14,16 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
-/** Renders translucent baked block models and per-layer build-status outlines. */
+/**
+ * Renders the active schematic as translucent baked block models.
+ * The selected Y layer is tinted by comparison state instead of using line-box
+ * rendering, which is incompatible with some Embeddium 0.3.x vertex paths.
+ */
 public final class SchematicPreviewRenderer {
     private static final int MAX_RENDERED_BLOCKS_PER_FRAME = 25_000;
     private static final double MAX_RENDER_DISTANCE_SQR = 128.0 * 128.0;
     private static final float GHOST_ALPHA = 0.34F;
+    private static final float STATUS_ALPHA = 0.52F;
 
     @SubscribeEvent
     public void onRenderLevel(RenderLevelStageEvent event) {
@@ -36,10 +40,6 @@ public final class SchematicPreviewRenderer {
         PoseStack poseStack = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         BlockRenderDispatcher blockRenderer = minecraft.getBlockRenderer();
-
-        MultiBufferSource ghostBuffers = renderType ->
-            new AlphaVertexConsumer(buffers.getBuffer(RenderType.translucent()), GHOST_ALPHA);
-        VertexConsumer outlineBuffer = buffers.getBuffer(RenderType.lines());
 
         poseStack.pushPose();
         poseStack.translate(anchor.getX() - camera.x, anchor.getY() - camera.y, anchor.getZ() - camera.z);
@@ -64,15 +64,17 @@ public final class SchematicPreviewRenderer {
                         AABB worldBounds = new AABB(worldX, worldY, worldZ, worldX + 1.0, worldY + 1.0, worldZ + 1.0);
                         if (!event.getFrustum().isVisible(worldBounds)) continue;
 
+                        Tint tint = y == SchematicSession.activeLayer()
+                            ? tintFor(SchematicSession.statusAt(x, z))
+                            : new Tint(1.0F, 1.0F, 1.0F, GHOST_ALPHA);
+                        MultiBufferSource ghostBuffers = renderType ->
+                            new TintedVertexConsumer(buffers.getBuffer(RenderType.translucent()), tint);
+
                         poseStack.pushPose();
                         poseStack.translate(localX, y, localZ);
                         blockRenderer.renderSingleBlock(state, poseStack, ghostBuffers,
                             LightTexture.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
                         poseStack.popPose();
-
-                        if (y == SchematicSession.activeLayer()) {
-                            drawStatusOutline(poseStack, outlineBuffer, x, z, localX, y, localZ);
-                        }
                         rendered++;
                     }
                 }
@@ -83,36 +85,33 @@ public final class SchematicPreviewRenderer {
         }
     }
 
-    private static void drawStatusOutline(PoseStack poseStack, VertexConsumer consumer,
-                                          int sourceX, int sourceZ, int localX, int y, int localZ) {
-        byte status = SchematicSession.statusAt(sourceX, sourceZ);
-        float red;
-        float green;
-        float blue;
-        switch (status) {
-            case SchematicSession.STATUS_CORRECT -> { red = 0.20F; green = 1.0F; blue = 0.35F; }
-            case SchematicSession.STATUS_MISSING -> { red = 1.0F; green = 0.78F; blue = 0.12F; }
-            case SchematicSession.STATUS_WRONG -> { red = 1.0F; green = 0.18F; blue = 0.18F; }
-            default -> { red = 0.65F; green = 0.70F; blue = 0.75F; }
-        }
-        AABB localBounds = new AABB(
-            localX + 0.015, y + 0.015, localZ + 0.015,
-            localX + 0.985, y + 0.985, localZ + 0.985);
-        LevelRenderer.renderLineBox(poseStack, consumer, localBounds, red, green, blue, 0.95F);
+    private static Tint tintFor(byte status) {
+        return switch (status) {
+            case SchematicSession.STATUS_CORRECT -> new Tint(0.48F, 1.0F, 0.55F, STATUS_ALPHA);
+            case SchematicSession.STATUS_MISSING -> new Tint(1.0F, 0.72F, 0.20F, STATUS_ALPHA);
+            case SchematicSession.STATUS_WRONG -> new Tint(1.0F, 0.32F, 0.30F, STATUS_ALPHA);
+            default -> new Tint(1.0F, 1.0F, 1.0F, GHOST_ALPHA);
+        };
     }
 
-    /** Sends all baked-model quads through the translucent render layer and scales alpha. */
-    private static final class AlphaVertexConsumer extends VertexConsumerWrapper {
-        private final float alpha;
+    private record Tint(float red, float green, float blue, float alpha) {}
 
-        private AlphaVertexConsumer(VertexConsumer parent, float alpha) {
+    /** Redirects baked quads to the translucent layer and tints their vertex colors. */
+    private static final class TintedVertexConsumer extends VertexConsumerWrapper {
+        private final Tint tint;
+
+        private TintedVertexConsumer(VertexConsumer parent, Tint tint) {
             super(parent);
-            this.alpha = alpha;
+            this.tint = tint;
         }
 
         @Override
-        public VertexConsumer color(int red, int green, int blue, int originalAlpha) {
-            return super.color(red, green, blue, Math.round(originalAlpha * alpha));
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            return super.color(
+                Math.round(red * tint.red()),
+                Math.round(green * tint.green()),
+                Math.round(blue * tint.blue()),
+                Math.round(alpha * tint.alpha()));
         }
     }
 }
