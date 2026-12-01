@@ -118,7 +118,7 @@ public final class SchematicSession {
     public static void refreshComparison(Level level, long gameTime) {
         SchematicData data = schematic;
         if (data == null || level == null) return;
-        if (lastComparisonLevel == level && gameTime - lastComparisonTick < 10) return;
+        if (lastComparisonLevel == level && lastComparisonTick != Long.MIN_VALUE && gameTime - lastComparisonTick < 10) return;
 
         byte[] nextStatuses = new byte[data.width * data.length];
         Arrays.fill(nextStatuses, STATUS_UNLOADED);
