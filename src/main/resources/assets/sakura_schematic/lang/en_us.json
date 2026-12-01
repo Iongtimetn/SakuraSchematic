@@ -3,5 +3,7 @@
   "key.sakura_schematic.open": "Open schematic library",
   "key.sakura_schematic.toggle": "Toggle schematic preview",
   "key.sakura_schematic.rotate": "Rotate schematic",
-  "key.sakura_schematic.anchor": "Set schematic anchor to targeted block"
+  "key.sakura_schematic.anchor": "Set schematic anchor to targeted block",
+  "key.sakura_schematic.layer_up": "Next schematic layer (Y+)",
+  "key.sakura_schematic.layer_down": "Previous schematic layer (Y-)"
 }
