@@ -127,7 +127,7 @@ public final class SchematicSession {
 
         for (int z = 0; z < data.length; z++) {
             for (int x = 0; x < data.width; x++) {
-                var expected = data.get(x, y, z);
+                var expected = data.getRotated(x, y, z, rotation);
                 if (expected.isAir()) {
                     nextStatuses[z * data.width + x] = STATUS_CORRECT;
                     continue;
