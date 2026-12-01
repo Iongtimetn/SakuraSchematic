@@ -63,10 +63,11 @@ final class LitematicLoader {
         long widthLong = (long) maxX - minX + 1;
         long heightLong = (long) maxY - minY + 1;
         long lengthLong = (long) maxZ - minZ + 1;
-        long total = widthLong * heightLong * lengthLong;
         if (widthLong < 1 || heightLong < 1 || lengthLong < 1 ||
-            widthLong > Integer.MAX_VALUE || heightLong > Integer.MAX_VALUE ||
-            lengthLong > Integer.MAX_VALUE || total > MAX_VOLUME)
+            widthLong > MAX_VOLUME || heightLong > MAX_VOLUME || lengthLong > MAX_VOLUME)
+            throw new IOException("Combined Litematic region bounds exceed the 2,000,000 block safety limit");
+        long total = widthLong * heightLong * lengthLong;
+        if (total > MAX_VOLUME)
             throw new IOException("Combined Litematic region bounds exceed the 2,000,000 block safety limit");
 
         int width = (int) widthLong, height = (int) heightLong, length = (int) lengthLong;
