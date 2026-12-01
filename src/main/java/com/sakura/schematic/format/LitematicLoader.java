@@ -32,10 +32,10 @@ final class LitematicLoader {
         for (String name : regions.getAllKeys()) {
             if (!regions.contains(name, Tag.TAG_COMPOUND)) continue;
             CompoundTag tag = regions.getCompound(name);
-            int[] position = tag.getIntArray("Position");
-            int[] size = tag.getIntArray("Size");
-            if (position.length != 3 || size.length != 3)
-                throw new IOException("Litematic region '" + name + "' has invalid Position or Size");
+            int[] position = readVector(tag, "Position", name);
+            int[] size = readVector(tag, "Size", name);
+            if (size[0] == Integer.MIN_VALUE || size[1] == Integer.MIN_VALUE || size[2] == Integer.MIN_VALUE)
+                throw new IOException("Litematic region '" + name + "' has dimensions outside the supported range");
 
             int sx = Math.abs(size[0]), sy = Math.abs(size[1]), sz = Math.abs(size[2]);
             long volumeLong = (long) sx * sy * sz;
@@ -95,6 +95,33 @@ final class LitematicLoader {
             }
         }
         return new SchematicData(width, height, length, states, rawStates);
+    }
+
+    /**
+     * Litematica stores vectors as compounds with x/y/z integer fields.
+     * Int arrays and three-element integer lists are also accepted for compatible exporters.
+     */
+    private static int[] readVector(CompoundTag region, String key, String regionName) throws IOException {
+        if (!region.contains(key))
+            throw new IOException("Litematic region '" + regionName + "' is missing " + key);
+        Tag value = region.get(key);
+        if (value instanceof CompoundTag vector) {
+            if (!vector.contains("x", Tag.TAG_INT) ||
+                !vector.contains("y", Tag.TAG_INT) ||
+                !vector.contains("z", Tag.TAG_INT)) {
+                throw new IOException("Litematic region '" + regionName + "' has invalid " + key + " vector fields");
+            }
+            return new int[]{vector.getInt("x"), vector.getInt("y"), vector.getInt("z")};
+        }
+        if (value instanceof net.minecraft.nbt.IntArrayTag array) {
+            int[] values = array.getAsIntArray();
+            if (values.length == 3) return values;
+        }
+        if (value instanceof ListTag list && list.size() == 3 && list.getElementType() == Tag.TAG_INT) {
+            return new int[]{list.getInt(0), list.getInt(1), list.getInt(2)};
+        }
+        throw new IOException("Litematic region '" + regionName + "' has invalid " + key +
+            " (expected a coordinate compound, int[3], or int list[3])");
     }
 
     private static Region readRegion(String name, CompoundTag tag, int[] position, int[] size,
