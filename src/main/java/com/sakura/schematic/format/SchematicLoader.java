@@ -12,15 +12,16 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Format dispatcher for Sponge and classic legacy schematic files. */
+/** Format dispatcher for Sponge, classic legacy, and Litematica schematic files. */
 public final class SchematicLoader {
     private SchematicLoader() {}
 
     public static SchematicData load(Path path) throws IOException {
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         if (name.endsWith(".schematic")) return LegacySchematicLoader.load(path);
+        if (name.endsWith(".litematic")) return LitematicLoader.load(path);
         if (!name.endsWith(".schem"))
-            throw new IOException("Unsupported schematic extension: " + name + " (supported: .schem, .schematic)");
+            throw new IOException("Unsupported schematic extension: " + name + " (supported: .schem, .schematic, .litematic)");
         CompoundTag root = NbtIo.readCompressed(path.toFile());
         CompoundTag schematic = root.contains("Schematic", Tag.TAG_COMPOUND)
                 ? root.getCompound("Schematic") : root;
