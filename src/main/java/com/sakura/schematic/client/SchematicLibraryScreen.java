@@ -1,6 +1,5 @@
 package com.sakura.schematic.client;
 
-import com.sakura.schematic.format.SchematicData;
 import com.sakura.schematic.format.SchematicLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -34,25 +33,11 @@ public final class SchematicLibraryScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        refreshFiles();
-        int center = width / 2;
-        addRenderableWidget(Button.builder(Component.literal("Refresh"), button -> refreshFiles())
-            .bounds(center - 154, height - 30, 96, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Previous"), button -> {
-            if (page > 0) { page--; rebuildFileButtons(); }
-        }).bounds(center - 52, height - 30, 96, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Next"), button -> {
-            if ((page + 1) * PAGE_SIZE < files.size()) { page++; rebuildFileButtons(); }
-        }).bounds(center + 50, height - 30, 96, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Close"), button -> onClose())
-            .bounds(center - 50, height - 6, 100, 20).build());
+        scanFiles();
         rebuildFileButtons();
     }
 
-    private int heightMinusThirty() { return height - 30; }
-    private static int thirty() { return 30; }
-
-    private void refreshFiles() {
+    private void scanFiles() {
         try {
             Files.createDirectories(directory);
             try (Stream<Path> stream = Files.list(directory)) {
@@ -65,11 +50,15 @@ public final class SchematicLibraryScreen extends Screen {
             status = files.isEmpty()
                 ? "No schematic files found. Copy one into the schematics folder."
                 : "Found " + files.size() + " schematic file(s).";
-            if (minecraft != null && !widgets.isEmpty()) rebuildFileButtons();
         } catch (IOException exception) {
             files = List.of();
             status = "Cannot read schematics folder: " + exception.getMessage();
         }
+    }
+
+    private void refreshFiles() {
+        scanFiles();
+        rebuildFileButtons();
     }
 
     private static boolean isSupported(Path path) {
@@ -81,30 +70,29 @@ public final class SchematicLibraryScreen extends Screen {
         clearWidgets();
         int center = width / 2;
         addRenderableWidget(Button.builder(Component.literal("Refresh"), button -> refreshFiles())
-            .bounds(center - 154, height - 30, 96, 20).build());
+            .bounds(center - 205, height - 30, 96, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Previous"), button -> {
             if (page > 0) { page--; rebuildFileButtons(); }
-        }).bounds(center - 52, height - 30, 96, 20).build());
+        }).bounds(center - 105, height - 30, 96, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Next"), button -> {
             if ((page + 1) * PAGE_SIZE < files.size()) { page++; rebuildFileButtons(); }
-        }).bounds(center + 50, height - 30, 96, 20).build());
+        }).bounds(center - 5, height - 30, 96, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Close"), button -> onClose())
-            .bounds(center - 50, height - 6, 100, 20).build());
+            .bounds(center + 95, height - 30, 96, 20).build());
 
         int start = page * PAGE_SIZE;
         int end = Math.min(files.size(), start + PAGE_SIZE);
         for (int i = start; i < end; i++) {
             Path file = files.get(i);
-            String name = file.getFileName().toString();
-            addRenderableWidget(Button.builder(Component.literal(name), button -> loadFile(file))
+            addRenderableWidget(Button.builder(Component.literal(file.getFileName().toString()), button -> loadFile(file))
                 .bounds(center - 150, 58 + (i - start) * 30, 300, 22).build());
         }
     }
 
     private void loadFile(Path file) {
         status = "Loading " + file.getFileName() + "...";
-        for (var widget : renderables) {
-            if (widget instanceof Button button) button.active = false;
+        for (var child : children()) {
+            if (child instanceof Button button) button.active = false;
         }
         CompletableFuture.supplyAsync(() -> {
             try {
@@ -116,8 +104,8 @@ public final class SchematicLibraryScreen extends Screen {
             if (error != null) {
                 Throwable cause = error.getCause() == null ? error : error.getCause();
                 status = "Load failed: " + cause.getMessage();
-                for (var widget : renderables) {
-                    if (widget instanceof Button button) button.active = true;
+                for (var child : children()) {
+                    if (child instanceof Button button) button.active = true;
                 }
                 return;
             }
@@ -132,9 +120,9 @@ public final class SchematicLibraryScreen extends Screen {
         graphics.drawCenteredString(font, title, width / 2, 18, 0xFFFFFF);
         graphics.drawCenteredString(font, directory.toString(), width / 2, 34, 0xA0A0A0);
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, Component.literal(status), width / 2, height - 54, 0xFFFFFF);
+        graphics.drawCenteredString(font, Component.literal(status), width / 2, height - 58, 0xFFFFFF);
         graphics.drawCenteredString(font,
             Component.literal("Page " + (page + 1) + " / " + Math.max(1, (files.size() + PAGE_SIZE - 1) / PAGE_SIZE)),
-            width / 2, height - 43, 0xB0B0B0);
+            width / 2, height - 45, 0xB0B0B0);
     }
 }
