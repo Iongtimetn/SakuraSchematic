@@ -1,7 +1,10 @@
 package com.sakura.schematic.sculpt;
 
 import com.sakura.schematic.SakuraSchematic;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -16,5 +19,12 @@ public final class SculptBrushRegistry {
 
     public static void register(IEventBus bus) {
         ITEMS.register(bus);
+        bus.addListener(SculptBrushRegistry::addToCreativeTab);
+    }
+
+    private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(SCULPTING_SWORD);
+        }
     }
 }
