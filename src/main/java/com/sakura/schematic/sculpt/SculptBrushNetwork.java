@@ -169,7 +169,7 @@ public final class SculptBrushNetwork {
                         majority = candidate.getKey();
                     }
                 }
-                if (majority != entry.getValue()) changes.put(pos, majority);
+                if (majority != entry.getValue() && !majority.hasBlockEntity()) changes.put(pos, majority);
             }
             changes.forEach((pos, state) -> {
                 undo.capture(level, pos);
