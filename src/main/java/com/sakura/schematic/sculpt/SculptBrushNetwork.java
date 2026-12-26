@@ -109,7 +109,7 @@ public final class SculptBrushNetwork {
                     BlockPos pos = center.offset(x, y, z);
                     if (!level.isInWorldBounds(pos) || level.getBlockEntity(pos) != null
                             || !keepByStrength(pos, strength)) continue;
-                    level.setBlock(pos, chooseMaterial(pos, a, b), 3);
+                    BlockState target = chooseMaterial(pos, a, b);\n                    if (!level.getBlockState(pos).equals(target)) {\n                        undo.capture(level, pos);\n                        level.setBlock(pos, target, 3);\n                    }
                 }
     }
 
@@ -120,12 +120,12 @@ public final class SculptBrushNetwork {
                 BlockPos pos = center.offset(x, 0, z);
                 if (level.isInWorldBounds(pos) && level.getBlockEntity(pos) == null
                         && keepByStrength(pos, strength))
-                    level.setBlock(pos, chooseMaterial(pos, a, b), 3);
+                    {\n                        BlockState target = chooseMaterial(pos, a, b);\n                        if (!level.getBlockState(pos).equals(target)) {\n                            undo.capture(level, pos);\n                            level.setBlock(pos, target, 3);\n                        }\n                    }
             }
     }
 
     private static void smooth(Level level, BlockPos center, int radius,
-                               SculptBrushShape shape, int passes) {
+                               SculptBrushShape shape, int passes, SculptBrushUndo.Recorder undo) {
         for (int pass = 0; pass < passes; pass++) {
             Map<BlockPos, BlockState> snapshot = new HashMap<>();
             for (int x = -radius; x <= radius; x++)
@@ -158,7 +158,7 @@ public final class SculptBrushNetwork {
                 }
                 if (majority != entry.getValue()) changes.put(pos, majority);
             }
-            changes.forEach((pos, state) -> level.setBlock(pos, state, 3));
+            changes.forEach((pos, state) -> {\n                undo.capture(level, pos);\n                level.setBlock(pos, state, 3);\n            });
         }
     }
 }
