@@ -45,7 +45,8 @@ public final class SculptBrushNetwork {
             buf.writeEnum(msg.mode);
             buf.writeEnum(msg.shape);
             buf.writeResourceLocation(msg.blockA);
-            buf.writeResourceLocation(msg.blockB);\n            buf.writeVarInt(msg.ratioA);
+            buf.writeResourceLocation(msg.blockB);
+            buf.writeVarInt(msg.ratioA);
         }
 
         static ApplyBrushMessage decode(FriendlyByteBuf buf) {
@@ -67,7 +68,8 @@ public final class SculptBrushNetwork {
                 BlockState a = stateFor(msg.blockA);
                 BlockState b = stateFor(msg.blockB);
                 Level level = player.level();
-                SculptBrushUndo.Recorder undo = new SculptBrushUndo.Recorder();\n                int ratioA = Math.max(0, Math.min(100, msg.ratioA));
+                SculptBrushUndo.Recorder undo = new SculptBrushUndo.Recorder();
+                int ratioA = Math.max(0, Math.min(100, msg.ratioA));
 
                 if (msg.mode == SculptBrushMode.SMOOTH) {
                     smooth(level, msg.pos, radius, msg.shape, Math.max(1, strength / 20), undo);
