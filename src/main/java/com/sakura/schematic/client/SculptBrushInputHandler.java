@@ -23,8 +23,9 @@ public final class SculptBrushInputHandler {
         if (!(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)) return;
 
         BlockPos target = hit.getBlockPos().relative(hit.getDirection());
-        SculptBrushNetwork.apply(target, SculptBrushScreen.getRadius(), SculptBrushScreen.getMode(),
-                SculptBrushScreen.getShape(), SculptBrushScreen.getMaterial());
+        SculptBrushNetwork.apply(target, SculptBrushScreen.getRadius(), SculptBrushScreen.getStrength(),
+                SculptBrushScreen.getMode(), SculptBrushScreen.getShape(),
+                SculptBrushScreen.getMaterialA(), SculptBrushScreen.getMaterialB());
         event.setCanceled(true);
     }
 }
