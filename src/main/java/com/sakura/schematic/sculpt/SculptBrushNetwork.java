@@ -67,14 +67,16 @@ public final class SculptBrushNetwork {
                 BlockState a = stateFor(msg.blockA);
                 BlockState b = stateFor(msg.blockB);
                 Level level = player.level();
+                SculptBrushUndo.Recorder undo = new SculptBrushUndo.Recorder();
 
                 if (msg.mode == SculptBrushMode.SMOOTH) {
-                    smooth(level, msg.pos, radius, msg.shape, Math.max(1, strength / 20));
+                    smooth(level, msg.pos, radius, msg.shape, Math.max(1, strength / 20), undo);
                 } else if (msg.mode == SculptBrushMode.FLATTEN) {
-                    flatten(level, msg.pos, radius, a, b, strength);
+                    flatten(level, msg.pos, radius, a, b, strength, undo);
                 } else {
-                    fill(level, msg.pos, radius, msg.shape, a, b, strength);
+                    fill(level, msg.pos, radius, msg.shape, a, b, strength, undo);
                 }
+                SculptBrushUndo.finish(player, undo);
             });
             context.setPacketHandled(true);
         }
@@ -101,7 +103,7 @@ public final class SculptBrushNetwork {
     }
 
     private static void fill(Level level, BlockPos center, int radius, SculptBrushShape shape,
-                             BlockState a, BlockState b, int strength) {
+                             BlockState a, BlockState b, int strength, SculptBrushUndo.Recorder undo) {
         for (int x = -radius; x <= radius; x++)
             for (int y = -radius; y <= radius; y++)
                 for (int z = -radius; z <= radius; z++) {
@@ -109,18 +111,26 @@ public final class SculptBrushNetwork {
                     BlockPos pos = center.offset(x, y, z);
                     if (!level.isInWorldBounds(pos) || level.getBlockEntity(pos) != null
                             || !keepByStrength(pos, strength)) continue;
-                    BlockState target = chooseMaterial(pos, a, b);\n                    if (!level.getBlockState(pos).equals(target)) {\n                        undo.capture(level, pos);\n                        level.setBlock(pos, target, 3);\n                    }
+                    BlockState target = chooseMaterial(pos, a, b);
+                    if (!level.getBlockState(pos).equals(target)) {
+                        undo.capture(level, pos);
+                        level.setBlock(pos, target, 3);
+                    }
                 }
     }
 
     private static void flatten(Level level, BlockPos center, int radius,
-                                BlockState a, BlockState b, int strength) {
+                                BlockState a, BlockState b, int strength, SculptBrushUndo.Recorder undo) {
         for (int x = -radius; x <= radius; x++)
             for (int z = -radius; z <= radius; z++) {
                 BlockPos pos = center.offset(x, 0, z);
-                if (level.isInWorldBounds(pos) && level.getBlockEntity(pos) == null
-                        && keepByStrength(pos, strength))
-                    {\n                        BlockState target = chooseMaterial(pos, a, b);\n                        if (!level.getBlockState(pos).equals(target)) {\n                            undo.capture(level, pos);\n                            level.setBlock(pos, target, 3);\n                        }\n                    }
+                if (!level.isInWorldBounds(pos) || level.getBlockEntity(pos) != null
+                        || !keepByStrength(pos, strength)) continue;
+                BlockState target = chooseMaterial(pos, a, b);
+                if (!level.getBlockState(pos).equals(target)) {
+                    undo.capture(level, pos);
+                    level.setBlock(pos, target, 3);
+                }
             }
     }
 
@@ -158,7 +168,10 @@ public final class SculptBrushNetwork {
                 }
                 if (majority != entry.getValue()) changes.put(pos, majority);
             }
-            changes.forEach((pos, state) -> {\n                undo.capture(level, pos);\n                level.setBlock(pos, state, 3);\n            });
+            changes.forEach((pos, state) -> {
+                undo.capture(level, pos);
+                level.setBlock(pos, state, 3);
+            });
         }
     }
 }
