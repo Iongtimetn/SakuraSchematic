@@ -24,6 +24,7 @@ public class SculptBrushScreen extends Screen {
     private static ResourceLocation materialB = new ResourceLocation("minecraft", "air");
     private static int slotA = -1;
     private static int slotB = -1;
+    private static int activeMaterial = 0;
 
     public SculptBrushScreen(ItemStack tool) {
         super(Component.literal("Sakura Sculpt"));
@@ -41,7 +42,7 @@ public class SculptBrushScreen extends Screen {
     protected void init() {
         int cx = width / 2;
         int left = cx - 150;
-        int top = height / 2 - 105;
+        int top = height / 2 - 145;
 
         addRenderableWidget(Button.builder(Component.literal("Кисть: " + modeName()),
                 b -> {
@@ -63,14 +64,14 @@ public class SculptBrushScreen extends Screen {
                 .bounds(left + 75, top + 27, 70, 20).build());
         addRenderableWidget(new StrengthSlider(left + 155, top + 27, 145, 20));
 
-        addRenderableWidget(Button.builder(Component.literal("Блок 1: " + shortName(materialA)),
-                b -> { materialA = nextHotbarBlock(slotA); slotA = findSlot(materialA); b.setMessage(Component.literal("Блок 1: " + shortName(materialA))); })
-                .bounds(left, top + 65, 145, 22).build());
-        addRenderableWidget(Button.builder(Component.literal("Блок 2: " + shortName(materialB)),
-                b -> { materialB = nextHotbarBlock(slotB); slotB = findSlot(materialB); b.setMessage(Component.literal("Блок 2: " + shortName(materialB))); })
-                .bounds(left + 155, top + 65, 145, 22).build());
+        addRenderableWidget(Button.builder(Component.literal("Выбрать блок 1" + selectedMark(0)),
+                b -> { activeMaterial = 0; refreshMaterialButtons(); })
+                .bounds(left, top + 58, 145, 22).build());
+        addRenderableWidget(Button.builder(Component.literal("Выбрать блок 2" + selectedMark(1)),
+                b -> { activeMaterial = 1; refreshMaterialButtons(); })
+                .bounds(left + 155, top + 58, 145, 22).build());
 
-        addRenderableWidget(new RatioSlider(left, top + 93, 300, 20));
+        addRenderableWidget(new RatioSlider(left, top + 87, 300, 20));
 
         addRenderableWidget(Button.builder(Component.literal("Применить кисть"),
                 b -> {
@@ -79,7 +80,14 @@ public class SculptBrushScreen extends Screen {
                         SculptBrushNetwork.apply(pos, radius, strength, mode, shape, materialA, materialB, ratioA);
                     }
                     onClose();
-                }).bounds(left, top + 120, 300, 22).build());
+                }).bounds(left, top + 116, 300, 22).build());
+    }
+
+    private String selectedMark(int slot) { return activeMaterial == slot ? " ✓" : ""; }
+
+    private void refreshMaterialButtons() {
+        clearWidgets();
+        init();
     }
 
     private String modeName() {
@@ -96,27 +104,37 @@ public class SculptBrushScreen extends Screen {
         return id.getPath().length() > 16 ? id.getPath().substring(0, 16) : id.getPath();
     }
 
-    private ResourceLocation nextHotbarBlock(int currentSlot) {
-        if (minecraft == null || minecraft.player == null) return new ResourceLocation("minecraft", "air");
-        for (int i = 1; i <= 9; i++) {
-            int slot = (Math.max(-1, currentSlot) + i) % 9;
-            ItemStack stack = minecraft.player.getInventory().getItem(slot);
-            if (stack.getItem() instanceof BlockItem blockItem) {
-                ResourceLocation id = ForgeRegistries.BLOCKS.getKey(blockItem.getBlock());
-                if (id != null) return id;
-            }
+    private void selectInventorySlot(int inventorySlot) {
+        if (minecraft == null || minecraft.player == null) return;
+        ItemStack stack = minecraft.player.getInventory().getItem(inventorySlot);
+        if (!(stack.getItem() instanceof BlockItem blockItem)) return;
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(blockItem.getBlock());
+        if (id == null) return;
+        if (activeMaterial == 0) {
+            materialA = id;
+            slotA = inventorySlot;
+        } else {
+            materialB = id;
+            slotB = inventorySlot;
         }
-        return new ResourceLocation("minecraft", "air");
     }
 
-    private int findSlot(ResourceLocation id) {
-        if (minecraft == null || minecraft.player == null) return -1;
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = minecraft.player.getInventory().getItem(i);
-            if (stack.getItem() instanceof BlockItem blockItem
-                    && id.equals(ForgeRegistries.BLOCKS.getKey(blockItem.getBlock()))) return i;
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            int startX = width / 2 - 81;
+            int startY = height / 2 + 104;
+            int col = (int) (mouseX - startX) / 18;
+            int row = (int) (mouseY - startY) / 18;
+            if (mouseX >= startX && mouseX < startX + 162
+                    && mouseY >= startY && mouseY < startY + 72
+                    && col >= 0 && col < 9 && row >= 0 && row < 4) {
+                int inventorySlot = row == 3 ? col : 9 + row * 9 + col;
+                selectInventorySlot(inventorySlot);
+                return true;
+            }
         }
-        return -1;
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     private class StrengthSlider extends AbstractSliderButton {
@@ -124,16 +142,8 @@ public class SculptBrushScreen extends Screen {
             super(x, y, width, height, Component.empty(), (strength - 1) / 99.0);
             updateMessage();
         }
-
-        @Override
-        protected void updateMessage() {
-            setMessage(Component.literal("Сила: " + strength + "%"));
-        }
-
-        @Override
-        protected void applyValue() {
-            strength = 1 + (int) Math.round(value * 99);
-        }
+        @Override protected void updateMessage() { setMessage(Component.literal("Сила: " + strength + "%")); }
+        @Override protected void applyValue() { strength = 1 + (int) Math.round(value * 99); }
     }
 
     private class RatioSlider extends AbstractSliderButton {
@@ -152,12 +162,33 @@ public class SculptBrushScreen extends Screen {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         int cx = width / 2;
-        graphics.drawCenteredString(font, "SAKURA SCULPT", cx, height / 2 - 126, 0xFFFFFF);
-        graphics.drawCenteredString(font, "Сила влияет на плотность заполнения и интенсивность обработки", cx, height / 2 + 42, 0xAAAAAA);
-        graphics.drawCenteredString(font, materialB.getPath().equals("air")
-                ? "Один материал: 100% блок 1"
-                : "Два материала: " + ratioA + "% блок 1 / " + (100 - ratioA) + "% блок 2", cx, height / 2 + 57, 0xAAAAAA);
-        graphics.drawCenteredString(font, "Блоки выбираются из хотбара (кнопки блоков)", cx, height / 2 + 72, 0x777777);
+        int inventoryX = cx - 81;
+        int inventoryY = height / 2 + 104;
+
+        graphics.drawCenteredString(font, "SAKURA SCULPT", cx, height / 2 - 166, 0xFFFFFF);
+        graphics.drawCenteredString(font, "Блок 1: " + shortName(materialA) + "   |   Блок 2: "
+                + (materialB.getPath().equals("air") ? "не выбран" : shortName(materialB)),
+                cx, height / 2 + 7, 0xDDDDDD);
+        graphics.drawCenteredString(font, "Выбери блок 1 или 2, затем нажми на предмет в инвентаре",
+                cx, height / 2 + 80, 0xAAAAAA);
+
+        if (minecraft != null && minecraft.player != null) {
+            for (int row = 0; row < 4; row++) {
+                for (int col = 0; col < 9; col++) {
+                    int x = inventoryX + col * 18;
+                    int y = inventoryY + row * 18;
+                    int invSlot = row == 3 ? col : 9 + row * 9 + col;
+                    boolean selected = invSlot == slotA || invSlot == slotB;
+                    graphics.fill(x, y, x + 18, y + 18, selected ? 0xFFB77AD7 : 0xFF555555);
+                    graphics.fill(x + 1, y + 1, x + 17, y + 17, 0xFF222222);
+                    ItemStack stack = minecraft.player.getInventory().getItem(invSlot);
+                    if (!stack.isEmpty()) {
+                        graphics.renderItem(stack, x + 1, y + 1);
+                        graphics.renderItemDecorations(font, stack, x + 1, y + 1);
+                    }
+                }
+            }
+        }
     }
 
     @Override
