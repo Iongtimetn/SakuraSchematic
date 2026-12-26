@@ -41,7 +41,11 @@ public final class SculptBrushUndo {
     }
 
     public static void finish(ServerPlayer player, Recorder recorder) {
-        if (recorder.overflow || recorder.before.isEmpty()) return;
+        if (recorder.overflow) {
+            player.sendSystemMessage(Component.literal("§eSakura: слишком большая операция — Undo для неё не сохранён (лимит 100 000 блоков)."));
+            return;
+        }
+        if (recorder.before.isEmpty()) return;
         ArrayDeque<Snapshot> stack = HISTORY.computeIfAbsent(player.getUUID(), id -> new ArrayDeque<>());
         stack.addLast(new Snapshot(player.serverLevel().dimension(), Map.copyOf(recorder.before)));
         while (stack.size() > MAX_HISTORY) stack.removeFirst();
@@ -67,8 +71,7 @@ public final class SculptBrushUndo {
         }
         stack.removeLast();
         snapshot.before.forEach((pos, state) -> {
-            if (player.serverLevel().isInWorldBounds(pos)
-                    && player.serverLevel().getBlockEntity(pos) == null) {
+            if (player.serverLevel().isInWorldBounds(pos)) {
                 player.serverLevel().setBlock(pos, state, 3);
             }
         });
