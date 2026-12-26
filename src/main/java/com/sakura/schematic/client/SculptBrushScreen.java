@@ -17,6 +17,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class SculptBrushScreen extends Screen {
     private static int radius = 4;
     private static int strength = 100;
+    private static int ratioA = 50;
     private static SculptBrushMode mode = SculptBrushMode.FILL;
     private static SculptBrushShape shape = SculptBrushShape.SPHERE;
     private static ResourceLocation materialA = new ResourceLocation("minecraft", "stone");
@@ -30,6 +31,7 @@ public class SculptBrushScreen extends Screen {
 
     public static int getRadius() { return radius; }
     public static int getStrength() { return strength; }
+    public static int getRatioA() { return ratioA; }
     public static SculptBrushMode getMode() { return mode; }
     public static SculptBrushShape getShape() { return shape; }
     public static ResourceLocation getMaterialA() { return materialA; }
@@ -68,14 +70,16 @@ public class SculptBrushScreen extends Screen {
                 b -> { materialB = nextHotbarBlock(slotB); slotB = findSlot(materialB); b.setMessage(Component.literal("Блок 2: " + shortName(materialB))); })
                 .bounds(left + 155, top + 65, 145, 22).build());
 
+        addRenderableWidget(new RatioSlider(left, top + 93, 300, 20));
+
         addRenderableWidget(Button.builder(Component.literal("Применить кисть"),
                 b -> {
                     if (minecraft != null && minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit) {
                         BlockPos pos = hit.getBlockPos().relative(hit.getDirection());
-                        SculptBrushNetwork.apply(pos, radius, strength, mode, shape, materialA, materialB);
+                        SculptBrushNetwork.apply(pos, radius, strength, mode, shape, materialA, materialB, ratioA);
                     }
                     onClose();
-                }).bounds(left, top + 105, 300, 22).build());
+                }).bounds(left, top + 120, 300, 22).build());
     }
 
     private String modeName() {
@@ -132,6 +136,17 @@ public class SculptBrushScreen extends Screen {
         }
     }
 
+    private class RatioSlider extends AbstractSliderButton {
+        RatioSlider(int x, int y, int width, int height) {
+            super(x, y, width, height, Component.empty(), ratioA / 100.0);
+            updateMessage();
+        }
+        @Override protected void updateMessage() {
+            setMessage(Component.literal("Материал 1 / 2: " + ratioA + "% / " + (100 - ratioA) + "%"));
+        }
+        @Override protected void applyValue() { ratioA = (int) Math.round(value * 100); }
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
@@ -141,7 +156,7 @@ public class SculptBrushScreen extends Screen {
         graphics.drawCenteredString(font, "Сила влияет на плотность заполнения и интенсивность обработки", cx, height / 2 + 42, 0xAAAAAA);
         graphics.drawCenteredString(font, materialB.getPath().equals("air")
                 ? "Один материал: 100% блок 1"
-                : "Два материала: 50% блок 1 / 50% блок 2", cx, height / 2 + 57, 0xAAAAAA);
+                : "Два материала: " + ratioA + "% блок 1 / " + (100 - ratioA) + "% блок 2", cx, height / 2 + 57, 0xAAAAAA);
         graphics.drawCenteredString(font, "Блоки выбираются из хотбара (кнопки блоков)", cx, height / 2 + 72, 0x777777);
     }
 
