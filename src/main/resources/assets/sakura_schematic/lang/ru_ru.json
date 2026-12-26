@@ -5,5 +5,6 @@
   "key.sakura_schematic.rotate": "Повернуть схему",
   "key.sakura_schematic.anchor": "Установить точку схемы на блок",
   "key.sakura_schematic.layer_up": "Следующий слой схемы (Y+)",
-  "key.sakura_schematic.layer_down": "Предыдущий слой схемы (Y-)"
+  "key.sakura_schematic.layer_down": "Предыдущий слой схемы (Y-)",
+  "item.sakura_schematic.sculpting_sword": "Меч скульптора"
 }

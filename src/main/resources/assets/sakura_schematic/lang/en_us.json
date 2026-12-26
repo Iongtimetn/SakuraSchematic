@@ -5,5 +5,6 @@
   "key.sakura_schematic.rotate": "Rotate schematic",
   "key.sakura_schematic.anchor": "Set schematic anchor to targeted block",
   "key.sakura_schematic.layer_up": "Next schematic layer (Y+)",
-  "key.sakura_schematic.layer_down": "Previous schematic layer (Y-)"
+  "key.sakura_schematic.layer_down": "Previous schematic layer (Y-)",
+  "item.sakura_schematic.sculpting_sword": "Sculpting Sword"
 }
