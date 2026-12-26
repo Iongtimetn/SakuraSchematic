@@ -51,3 +51,24 @@ This is an **experimental test build**, not the finished feature set. A successf
 ## Build
 
 GitHub Actions builds the project using Java 17 and ForgeGradle. Each successful build uploads a temporary JAR artifact to the corresponding Actions run.
+
+
+## Sculpting brush (0.3.0)
+
+The experimental creative-mode sculpting sword is included in the Tools & Utilities creative tab.
+
+- Right-click while holding the sword to open settings.
+- Left-click a block face to apply the selected brush just beyond that face.
+- Brush modes: Fill, Smooth, Flatten.
+- Shapes: Sphere and Cube (Flatten uses a horizontal square footprint).
+- Radius: 1–32 blocks.
+- Strength: 1–100%.
+- Select material slot 1 or 2, then click a block item in the inventory grid shown in the settings screen.
+- Material blend slider controls the percentage of material 1; material 2 gets the remainder. If material 2 is not selected, material 1 is used exclusively.
+- `/sakura undo` restores the previous brush operation. Up to 10 operations per player are retained in server memory; history is cleared when the server restarts. Operations affecting more than 100,000 blocks are not recorded for undo.
+
+Brush operations are server-authoritative and require Creative mode. Block entities are skipped by Fill and Flatten. Smooth skips positions containing block entities. The feature is experimental: make a world backup before large edits. Undo is not a substitute for a backup.
+
+## Install a CI build
+
+Use the JAR attached to a successful **Build Sakura Schematic** GitHub Actions run for the `feature/sculpting-brushes` branch. Put the JAR in the instance's `mods` folder. Requires Minecraft 1.20.1, Forge 47.x, and Java 17. The CI build artifact is temporary; download it from the Actions run before it expires.
