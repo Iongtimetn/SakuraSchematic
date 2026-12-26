@@ -64,12 +64,15 @@ public class SculptBrushScreen extends Screen {
                 .bounds(left + 75, top + 27, 70, 20).build());
         addRenderableWidget(new StrengthSlider(left + 155, top + 27, 145, 20));
 
-        addRenderableWidget(Button.builder(Component.literal("Выбрать блок 1" + selectedMark(0)),
+        addRenderableWidget(Button.builder(Component.literal("Слот 1" + selectedMark(0)),
                 b -> { activeMaterial = 0; refreshMaterialButtons(); })
-                .bounds(left, top + 58, 145, 22).build());
-        addRenderableWidget(Button.builder(Component.literal("Выбрать блок 2" + selectedMark(1)),
+                .bounds(left, top + 58, 95, 22).build());
+        addRenderableWidget(Button.builder(Component.literal("Слот 2" + selectedMark(1)),
                 b -> { activeMaterial = 1; refreshMaterialButtons(); })
-                .bounds(left + 155, top + 58, 145, 22).build());
+                .bounds(left + 100, top + 58, 95, 22).build());
+        addRenderableWidget(Button.builder(Component.literal("Очистить 2"),
+                b -> { materialB = new ResourceLocation("minecraft", "air"); slotB = -1; refreshMaterialButtons(); })
+                .bounds(left + 200, top + 58, 100, 22).build());
 
         addRenderableWidget(new RatioSlider(left, top + 87, 300, 20));
 
@@ -117,6 +120,7 @@ public class SculptBrushScreen extends Screen {
             materialB = id;
             slotB = inventorySlot;
         }
+        refreshMaterialButtons();
     }
 
     @Override
@@ -152,7 +156,9 @@ public class SculptBrushScreen extends Screen {
             updateMessage();
         }
         @Override protected void updateMessage() {
-            setMessage(Component.literal("Материал 1 / 2: " + ratioA + "% / " + (100 - ratioA) + "%"));
+            setMessage(Component.literal(materialB.getPath().equals("air")
+                    ? "Второй блок не выбран" 
+                    : "Материал 1 / 2: " + ratioA + "% / " + (100 - ratioA) + "%"));
         }
         @Override protected void applyValue() { ratioA = (int) Math.round(value * 100); }
     }
