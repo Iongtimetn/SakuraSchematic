@@ -97,9 +97,10 @@ public final class SculptBrushNetwork {
         return Math.floorMod(hash, 100) < strength;
     }
 
-    private static BlockState chooseMaterial(BlockPos pos, BlockState a, BlockState b) {
-        if (b.isAir()) return a;
-        return Math.floorMod(pos.hashCode(), 2) == 0 ? a : b;
+    private static BlockState chooseMaterial(BlockPos pos, BlockState a, BlockState b, int ratioA) {
+        if (b.isAir() || ratioA >= 100) return a;
+        if (ratioA <= 0) return b;
+        return Math.floorMod(pos.hashCode(), 100) < ratioA ? a : b;
     }
 
     private static void fill(Level level, BlockPos center, int radius, SculptBrushShape shape,
@@ -120,13 +121,13 @@ public final class SculptBrushNetwork {
     }
 
     private static void flatten(Level level, BlockPos center, int radius,
-                                BlockState a, BlockState b, int strength, SculptBrushUndo.Recorder undo) {
+                                BlockState a, BlockState b, int strength, int ratioA, SculptBrushUndo.Recorder undo) {
         for (int x = -radius; x <= radius; x++)
             for (int z = -radius; z <= radius; z++) {
                 BlockPos pos = center.offset(x, 0, z);
                 if (!level.isInWorldBounds(pos) || level.getBlockEntity(pos) != null
                         || !keepByStrength(pos, strength)) continue;
-                BlockState target = chooseMaterial(pos, a, b);
+                BlockState target = chooseMaterial(pos, a, b, ratioA);
                 if (!level.getBlockState(pos).equals(target)) {
                     undo.capture(level, pos);
                     level.setBlock(pos, target, 3);
