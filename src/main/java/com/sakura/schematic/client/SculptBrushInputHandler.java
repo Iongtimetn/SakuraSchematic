@@ -25,7 +25,7 @@ public final class SculptBrushInputHandler {
         BlockPos target = hit.getBlockPos().relative(hit.getDirection());
         SculptBrushNetwork.apply(target, SculptBrushScreen.getRadius(), SculptBrushScreen.getStrength(),
                 SculptBrushScreen.getMode(), SculptBrushScreen.getShape(),
-                SculptBrushScreen.getMaterialA(), SculptBrushScreen.getMaterialB());
+                SculptBrushScreen.getMaterialA(), SculptBrushScreen.getMaterialB(), SculptBrushScreen.getRatioA());
         event.setCanceled(true);
     }
 }
