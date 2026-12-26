@@ -9,9 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.SimpleChannel;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -21,7 +19,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public final class SculptBrushNetwork {
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SakuraSchematic.MODID, "sculpt"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -33,25 +31,27 @@ public final class SculptBrushNetwork {
                 ApplyBrushMessage::encode, ApplyBrushMessage::decode, ApplyBrushMessage::handle);
     }
 
-    public static void apply(BlockPos pos, int radius, SculptBrushMode mode,
-                             SculptBrushShape shape, ResourceLocation blockId) {
-        CHANNEL.sendToServer(new ApplyBrushMessage(pos, radius, mode, shape, blockId));
+    public static void apply(BlockPos pos, int radius, int strength, SculptBrushMode mode,
+                             SculptBrushShape shape, ResourceLocation blockA, ResourceLocation blockB) {
+        CHANNEL.sendToServer(new ApplyBrushMessage(pos, radius, strength, mode, shape, blockA, blockB));
     }
 
-    private record ApplyBrushMessage(BlockPos pos, int radius, SculptBrushMode mode,
-                                     SculptBrushShape shape, ResourceLocation blockId) {
+    private record ApplyBrushMessage(BlockPos pos, int radius, int strength, SculptBrushMode mode,
+                                     SculptBrushShape shape, ResourceLocation blockA, ResourceLocation blockB) {
         static void encode(ApplyBrushMessage msg, FriendlyByteBuf buf) {
             buf.writeBlockPos(msg.pos);
             buf.writeVarInt(msg.radius);
+            buf.writeVarInt(msg.strength);
             buf.writeEnum(msg.mode);
             buf.writeEnum(msg.shape);
-            buf.writeResourceLocation(msg.blockId);
+            buf.writeResourceLocation(msg.blockA);
+            buf.writeResourceLocation(msg.blockB);
         }
 
         static ApplyBrushMessage decode(FriendlyByteBuf buf) {
-            return new ApplyBrushMessage(buf.readBlockPos(), buf.readVarInt(),
+            return new ApplyBrushMessage(buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(),
                     buf.readEnum(SculptBrushMode.class), buf.readEnum(SculptBrushShape.class),
-                    buf.readResourceLocation());
+                    buf.readResourceLocation(), buf.readResourceLocation());
         }
 
         static void handle(ApplyBrushMessage msg, Supplier<NetworkEvent.Context> supplier) {
@@ -61,80 +61,104 @@ public final class SculptBrushNetwork {
                 if (player == null || !player.gameMode.isCreative()) return;
                 if (player.distanceToSqr(msg.pos.getX() + 0.5, msg.pos.getY() + 0.5,
                         msg.pos.getZ() + 0.5) > 64.0) return;
+
                 int radius = Math.max(1, Math.min(32, msg.radius));
-                Block block = ForgeRegistries.BLOCKS.getValue(msg.blockId);
-                if (block == null || block == Blocks.AIR) block = Blocks.STONE;
-                BlockState material = block.defaultBlockState();
+                int strength = Math.max(1, Math.min(100, msg.strength));
+                BlockState a = stateFor(msg.blockA);
+                BlockState b = stateFor(msg.blockB);
                 Level level = player.level();
+
                 if (msg.mode == SculptBrushMode.SMOOTH) {
-                    smooth(level, msg.pos, radius, msg.shape);
+                    smooth(level, msg.pos, radius, msg.shape, Math.max(1, strength / 20));
                 } else if (msg.mode == SculptBrushMode.FLATTEN) {
-                    flatten(level, msg.pos, radius, material);
+                    flatten(level, msg.pos, radius, a, b, strength);
                 } else {
-                    fill(level, msg.pos, radius, msg.shape, material);
+                    fill(level, msg.pos, radius, msg.shape, a, b, strength);
                 }
             });
             context.setPacketHandled(true);
         }
     }
 
-    private static boolean inside(int x, int y, int z, int radius, SculptBrushShape shape) {
-        if (shape == SculptBrushShape.CUBE) return true;
-        return x * x + y * y + z * z <= radius * radius;
+    private static BlockState stateFor(ResourceLocation id) {
+        Block block = ForgeRegistries.BLOCKS.getValue(id);
+        return block == null ? Blocks.STONE.defaultBlockState() : block.defaultBlockState();
     }
 
-    private static void fill(Level level, BlockPos center, int radius,
-                             SculptBrushShape shape, BlockState material) {
+    private static boolean inside(int x, int y, int z, int radius, SculptBrushShape shape) {
+        return shape == SculptBrushShape.CUBE || x * x + y * y + z * z <= radius * radius;
+    }
+
+    private static boolean keepByStrength(BlockPos pos, int strength) {
+        if (strength >= 100) return true;
+        int hash = Math.abs(pos.hashCode() * 31);
+        return Math.floorMod(hash, 100) < strength;
+    }
+
+    private static BlockState chooseMaterial(BlockPos pos, BlockState a, BlockState b) {
+        if (b.isAir()) return a;
+        return Math.floorMod(pos.hashCode(), 2) == 0 ? a : b;
+    }
+
+    private static void fill(Level level, BlockPos center, int radius, SculptBrushShape shape,
+                             BlockState a, BlockState b, int strength) {
         for (int x = -radius; x <= radius; x++)
             for (int y = -radius; y <= radius; y++)
                 for (int z = -radius; z <= radius; z++) {
                     if (!inside(x, y, z, radius, shape)) continue;
                     BlockPos pos = center.offset(x, y, z);
-                    if (!level.isInWorldBounds(pos) || !level.getBlockState(pos).isAir()
-                            && level.getBlockEntity(pos) != null) continue;
-                    level.setBlock(pos, material, 3);
+                    if (!level.isInWorldBounds(pos) || level.getBlockEntity(pos) != null
+                            || !keepByStrength(pos, strength)) continue;
+                    level.setBlock(pos, chooseMaterial(pos, a, b), 3);
                 }
     }
 
-    private static void flatten(Level level, BlockPos center, int radius, BlockState material) {
+    private static void flatten(Level level, BlockPos center, int radius,
+                                BlockState a, BlockState b, int strength) {
         for (int x = -radius; x <= radius; x++)
             for (int z = -radius; z <= radius; z++) {
                 BlockPos pos = center.offset(x, 0, z);
-                if (level.isInWorldBounds(pos) && level.getBlockEntity(pos) == null)
-                    level.setBlock(pos, material, 3);
+                if (level.isInWorldBounds(pos) && level.getBlockEntity(pos) == null
+                        && keepByStrength(pos, strength))
+                    level.setBlock(pos, chooseMaterial(pos, a, b), 3);
             }
     }
 
-    private static void smooth(Level level, BlockPos center, int radius, SculptBrushShape shape) {
-        Map<BlockPos, BlockState> snapshot = new HashMap<>();
-        for (int x = -radius; x <= radius; x++)
-            for (int y = -radius; y <= radius; y++)
-                for (int z = -radius; z <= radius; z++) {
-                    if (!inside(x, y, z, radius, shape)) continue;
-                    BlockPos pos = center.offset(x, y, z);
-                    if (level.isInWorldBounds(pos)) snapshot.put(pos.immutable(), level.getBlockState(pos));
-                }
-
-        for (Map.Entry<BlockPos, BlockState> entry : snapshot.entrySet()) {
-            BlockPos pos = entry.getKey();
-            if (level.getBlockEntity(pos) != null) continue;
-            Map<BlockState, Integer> counts = new HashMap<>();
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dy = -1; dy <= 1; dy++)
-                    for (int dz = -1; dz <= 1; dz++) {
-                        BlockPos neighbor = pos.offset(dx, dy, dz);
-                        BlockState state = snapshot.getOrDefault(neighbor, level.getBlockState(neighbor));
-                        counts.merge(state, 1, Integer::sum);
+    private static void smooth(Level level, BlockPos center, int radius,
+                               SculptBrushShape shape, int passes) {
+        for (int pass = 0; pass < passes; pass++) {
+            Map<BlockPos, BlockState> snapshot = new HashMap<>();
+            for (int x = -radius; x <= radius; x++)
+                for (int y = -radius; y <= radius; y++)
+                    for (int z = -radius; z <= radius; z++) {
+                        if (!inside(x, y, z, radius, shape)) continue;
+                        BlockPos pos = center.offset(x, y, z);
+                        if (level.isInWorldBounds(pos)) snapshot.put(pos.immutable(), level.getBlockState(pos));
                     }
-            BlockState majority = entry.getValue();
-            int best = 0;
-            for (Map.Entry<BlockState, Integer> candidate : counts.entrySet()) {
-                if (candidate.getValue() > best) {
-                    best = candidate.getValue();
-                    majority = candidate.getKey();
+
+            Map<BlockPos, BlockState> changes = new HashMap<>();
+            for (Map.Entry<BlockPos, BlockState> entry : snapshot.entrySet()) {
+                BlockPos pos = entry.getKey();
+                if (level.getBlockEntity(pos) != null) continue;
+                Map<BlockState, Integer> counts = new HashMap<>();
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dz = -1; dz <= 1; dz++) {
+                            BlockPos neighbor = pos.offset(dx, dy, dz);
+                            BlockState state = snapshot.getOrDefault(neighbor, level.getBlockState(neighbor));
+                            counts.merge(state, 1, Integer::sum);
+                        }
+                BlockState majority = entry.getValue();
+                int best = 0;
+                for (Map.Entry<BlockState, Integer> candidate : counts.entrySet()) {
+                    if (candidate.getValue() > best) {
+                        best = candidate.getValue();
+                        majority = candidate.getKey();
+                    }
                 }
+                if (majority != entry.getValue()) changes.put(pos, majority);
             }
-            if (majority != entry.getValue()) level.setBlock(pos, majority, 3);
+            changes.forEach((pos, state) -> level.setBlock(pos, state, 3));
         }
     }
 }
