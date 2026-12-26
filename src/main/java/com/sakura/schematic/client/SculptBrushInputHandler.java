@@ -27,3 +27,4 @@ public final class SculptBrushInputHandler {
                 SculptBrushScreen.getShape(), SculptBrushScreen.getMaterial());
         event.setCanceled(true);
     }
+}
